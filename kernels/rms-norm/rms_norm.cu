@@ -52,22 +52,8 @@ __device__ __forceinline__ float block_reduce_sum_f32(float val) {
 // grid(N*K/K), block(K<1024) N=batch_size*seq_len, K=hidden_size
 // y=y'*g (g: scale)
 template <const int NUM_THREADS = 256>
-__global__ void rms_norm_f32_kernel(float *x, float *y, float g, int N, int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = bid * blockDim.x + threadIdx.x;
-  const float epsilon = 1e-5f;
-
-  __shared__ float s_variance;                 // shared within block
-  float value = (idx < N * K) ? x[idx] : 0.0f; // load once only
-  float variance = value * value;
-  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = rsqrtf(variance / (float)K + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  if (idx < N * K)
-    y[idx] = (value * s_variance) * g;
+__global__ void rms_norm_f32_kernel(float *x, float *y, float g, int N, int K)  {
+  // TODO: Implement this kernel
 }
 
 // RMS Norm Vec4: x: NxK(K=256<1024), y': NxK, y'=x/rms(x) each row
@@ -76,29 +62,8 @@ __global__ void rms_norm_f32_kernel(float *x, float *y, float g, int N, int K) {
 // y=y'*g (g: scale)
 template <const int NUM_THREADS = 256 / 4>
 __global__ void rms_norm_f32x4_kernel(float *x, float *y, float g, int N,
-                                      int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = (bid * blockDim.x + threadIdx.x) * 4;
-  const float epsilon = 1e-5f;
-
-  __shared__ float s_variance; // shared within block
-  float4 reg_x = FLOAT4(x[idx]);
-  float variance = (idx < N * K) ? (reg_x.x * reg_x.x + reg_x.y * reg_x.y +
-                                    reg_x.z * reg_x.z + reg_x.w * reg_x.w)
-                                 : 0.0f;
-  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = rsqrtf(variance / (float)K + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  float4 reg_y;
-  reg_y.x = reg_x.x * s_variance * g;
-  reg_y.y = reg_x.y * s_variance * g;
-  reg_y.z = reg_x.z * s_variance * g;
-  reg_y.w = reg_x.w * s_variance * g;
-  if (idx < N * K)
-    FLOAT4(y[idx]) = reg_y;
+                                      int K)  {
+  // TODO: Implement this kernel
 }
 
 //  FP16
@@ -159,50 +124,14 @@ __device__ float block_reduce_sum_f16_f32(half val) {
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16_f16_kernel(half *x, half *y, float g, int N,
-                                        int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = bid * blockDim.x + threadIdx.x;
-  const half epsilon = __float2half(1e-5f);
-  const half g_ = __float2half(g);
-  const half K_ = __int2half_rn(K);
-
-  __shared__ half s_variance; // shared within block
-  half value = (idx < N * K) ? x[idx] : __float2half(0.0f); // load once only
-  half variance = value * value;
-  variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = hrsqrt(variance / K_ + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  if (idx < N * K)
-    y[idx] = (value * s_variance) * g_;
+                                        int K)  {
+  // TODO: Implement this kernel
 }
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16x2_f16_kernel(half *x, half *y, float g, int N,
-                                          int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = (bid * blockDim.x + threadIdx.x) * 2;
-  const half epsilon = __float2half(1e-5f);
-  const half g_ = __float2half(g);
-  const half K_ = __int2half_rn(K);
-
-  __shared__ half s_variance; // shared within block
-  half2 reg_x = HALF2(x[idx]);
-  half variance = (idx < N * K) ? (reg_x.x * reg_x.x + reg_x.y * reg_x.y)
-                                : __float2half(0.0f);
-  variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = hrsqrt(variance / K_ + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  half2 reg_y;
-  reg_y.x = reg_x.x * s_variance * g_;
-  reg_y.y = reg_x.y * s_variance * g_;
-  if (idx < N * K)
-    HALF2(y[idx]) = reg_y;
+                                          int K)  {
+  // TODO: Implement this kernel
 }
 
 #define HALF2_VARIANCE(reg, i)                                                 \
@@ -222,37 +151,9 @@ __global__ void rms_norm_f16x2_f16_kernel(half *x, half *y, float g, int N,
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16x8_f16_kernel(half *x, half *y, float g, int N,
-                                          int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = (bid * blockDim.x + threadIdx.x) * 8;
-  const half epsilon = __float2half(1e-5f);
-  const half g_ = __float2half(g);
-  const half K_ = __int2half_rn(K);
-
-  __shared__ half s_variance; // shared within block
-  half2 reg_x_0 = HALF2(x[idx + 0]);
-  half2 reg_x_1 = HALF2(x[idx + 2]);
-  half2 reg_x_2 = HALF2(x[idx + 4]);
-  half2 reg_x_3 = HALF2(x[idx + 6]);
-  half variance = HALF2_VARIANCE(reg_x_0, 0);
-  variance += HALF2_VARIANCE(reg_x_1, 2);
-  variance += HALF2_VARIANCE(reg_x_2, 4);
-  variance += HALF2_VARIANCE(reg_x_3, 6);
-  variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = hrsqrt(variance / K_ + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  // manual unroll
-  half2 reg_y_0, reg_y_1, reg_y_2, reg_y_3;
-  HALF2_RMS_NORM(reg_y_0, reg_x_0, g_);
-  HALF2_RMS_NORM(reg_y_1, reg_x_1, g_);
-  HALF2_RMS_NORM(reg_y_2, reg_x_2, g_);
-  HALF2_RMS_NORM(reg_y_3, reg_x_3, g_);
-  if ((idx + 0) < N * K) {
-    HALF2(y[idx + 0]) = reg_y_0;
-  }
+                                          int K)  {
+  // TODO: Implement this kernel
+}
   if ((idx + 2) < N * K) {
     HALF2(y[idx + 2]) = reg_y_1;
   }
@@ -266,44 +167,9 @@ __global__ void rms_norm_f16x8_f16_kernel(half *x, half *y, float g, int N,
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16x8_f32_kernel(half *x, half *y, float g, int N,
-                                          int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = (bid * blockDim.x + threadIdx.x) * 8;
-  const float epsilon = 1e-5f;
-
-  __shared__ float s_variance; // shared within block
-  // manual unroll and improve L2 cache hit rate.
-  // Only   L2 cache: load 32  bytes in 1 memory issue (default)
-  // Enable L1 cache: load 128 bytes in 1 memory issue (-Xptxas -dlcm=ca)
-  // why try fp16x8 within 1 threads? ref:
-  // https://zhuanlan.zhihu.com/p/641639133 0. first, tid_0 load 32 bytes in 1
-  // memory issue and cache data into L2 cache.
-  // 1. then, tid_1,...,tid_3 hit L2 cache and load data from L2 cache directly.
-  float2 reg_x_0 = __half22float2(HALF2(x[idx + 0]));
-  float2 reg_x_1 = __half22float2(HALF2(x[idx + 2]));
-  float2 reg_x_2 = __half22float2(HALF2(x[idx + 4]));
-  float2 reg_x_3 = __half22float2(HALF2(x[idx + 6]));
-
-  float variance = FLOAT2_VARIANCE(reg_x_0, 0);
-  variance += FLOAT2_VARIANCE(reg_x_1, 2);
-  variance += FLOAT2_VARIANCE(reg_x_2, 4);
-  variance += FLOAT2_VARIANCE(reg_x_3, 6);
-
-  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = rsqrtf(variance / (float)K + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  // manual unroll
-  float2 reg_y_0, reg_y_1, reg_y_2, reg_y_3;
-  FLOAT2_RMS_NORM(reg_y_0, reg_x_0, g);
-  FLOAT2_RMS_NORM(reg_y_1, reg_x_1, g);
-  FLOAT2_RMS_NORM(reg_y_2, reg_x_2, g);
-  FLOAT2_RMS_NORM(reg_y_3, reg_x_3, g);
-  if ((idx + 0) < N * K) {
-    HALF2(y[idx + 0]) = __float22half2_rn(reg_y_0);
-  }
+                                          int K)  {
+  // TODO: Implement this kernel
+}
   if ((idx + 2) < N * K) {
     HALF2(y[idx + 2]) = __float22half2_rn(reg_y_1);
   }
@@ -317,47 +183,16 @@ __global__ void rms_norm_f16x8_f32_kernel(half *x, half *y, float g, int N,
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16_f32_kernel(half *x, half *y, float g, int N,
-                                        int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = bid * blockDim.x + threadIdx.x;
-  const float epsilon = 1e-5f;
-
-  __shared__ float s_variance; // shared within block
-  float value = (idx < N * K) ? __half2float(x[idx]) : 0.0f; // load once only
-  float variance = value * value;
-  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
-  if (tid == 0)
-    s_variance = rsqrtf(variance / (float)K + epsilon);
-  // wait for s_variance in shared memory to be ready for all threads
-  __syncthreads();
-  if (idx < N * K) {
-    y[idx] = __float2half((value * s_variance) * g);
-  }
+                                        int K)  {
+  // TODO: Implement this kernel
+}
 }
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16x8_pack_f16_kernel(half *x, half *y, float g, int N,
-                                               int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = (bid * blockDim.x + threadIdx.x) * 8;
-  const half epsilon = __float2half(1e-5f);
-  const half g_ = __float2half(g);
-  const half K_ = __int2half_rn(K);
-  const half z_ = __float2half(0.0f);
-
-  __shared__ half s_variance; // shared within block
-  // temporary register(memory), .local space in ptx, addressable
-  half pack_x[8], pack_y[8]; // 8x16 bits=128 bits.
-  // reinterpret as float4 and load 128 bits in 1 memory issue.
-  LDST128BITS(pack_x[0]) = LDST128BITS(x[idx]); // load 128 bits
-
-  half variance = z_;
-#pragma unroll
-  for (int i = 0; i < 8; ++i) {
-    variance += ((idx + i) < N * K ? pack_x[i] * pack_x[i] : z_);
-  }
+                                               int K)  {
+  // TODO: Implement this kernel
+}
   variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
   if (tid == 0)
     s_variance = hrsqrt(variance / K_ + epsilon);
@@ -377,23 +212,9 @@ __global__ void rms_norm_f16x8_pack_f16_kernel(half *x, half *y, float g, int N,
 
 template <const int NUM_THREADS = 256>
 __global__ void rms_norm_f16x8_pack_f32_kernel(half *x, half *y, float g, int N,
-                                               int K) {
-  int tid = threadIdx.x; // 0..K-1
-  int bid = blockIdx.x;  // 0..N-1
-  int idx = (bid * blockDim.x + threadIdx.x) * 8;
-  const float epsilon = 1e-5f;
-  __shared__ float s_variance; // shared within block
-  // temporary register(memory), .local space in ptx, addressable
-  half pack_x[8], pack_y[8]; // 8x16 bits=128 bits.
-  // reinterpret as float4 and load 128 bits in 1 memory issue.
-  LDST128BITS(pack_x[0]) = LDST128BITS(x[idx]); // load 128 bits
-
-  float variance = 0.0f;
-#pragma unroll
-  for (int i = 0; i < 8; ++i) {
-    float v = __half2float(pack_x[i]);
-    variance += ((idx + i) < N * K ? v * v : 0.0f);
-  }
+                                               int K)  {
+  // TODO: Implement this kernel
+}
   variance = block_reduce_sum_f32<NUM_THREADS>(variance);
   if (tid == 0)
     s_variance = rsqrtf(variance / (float)K + epsilon);
@@ -788,3 +609,233 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
   TORCH_BINDING_COMMON_EXTENSION(rms_norm_f16x8_pack_f32)
   TORCH_BINDING_COMMON_EXTENSION(rms_norm_f16_f32)
 }
+
+// =====================================================
+// SOLUTIONS (COMMENTED OUT - FOR REFERENCE)
+// =====================================================
+
+/*
+__global__ void rms_norm_f32_kernel(float *x, float *y, float g, int N, int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = bid * blockDim.x + threadIdx.x;
+  const float epsilon = 1e-5f;
+
+  __shared__ float s_variance;                 // shared within block
+  float value = (idx < N * K) ? x[idx] : 0.0f; // load once only
+  float variance = value * value;
+  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = rsqrtf(variance / (float)K + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  if (idx < N * K)
+    y[idx] = (value * s_variance) * g;
+}
+
+__global__ void rms_norm_f32x4_kernel(float *x, float *y, float g, int N,
+                                      int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = (bid * blockDim.x + threadIdx.x) * 4;
+  const float epsilon = 1e-5f;
+
+  __shared__ float s_variance; // shared within block
+  float4 reg_x = FLOAT4(x[idx]);
+  float variance = (idx < N * K) ? (reg_x.x * reg_x.x + reg_x.y * reg_x.y +
+                                    reg_x.z * reg_x.z + reg_x.w * reg_x.w)
+                                 : 0.0f;
+  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = rsqrtf(variance / (float)K + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  float4 reg_y;
+  reg_y.x = reg_x.x * s_variance * g;
+  reg_y.y = reg_x.y * s_variance * g;
+  reg_y.z = reg_x.z * s_variance * g;
+  reg_y.w = reg_x.w * s_variance * g;
+  if (idx < N * K)
+    FLOAT4(y[idx]) = reg_y;
+}
+
+__global__ void rms_norm_f16_f16_kernel(half *x, half *y, float g, int N,
+                                        int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = bid * blockDim.x + threadIdx.x;
+  const half epsilon = __float2half(1e-5f);
+  const half g_ = __float2half(g);
+  const half K_ = __int2half_rn(K);
+
+  __shared__ half s_variance; // shared within block
+  half value = (idx < N * K) ? x[idx] : __float2half(0.0f); // load once only
+  half variance = value * value;
+  variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = hrsqrt(variance / K_ + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  if (idx < N * K)
+    y[idx] = (value * s_variance) * g_;
+}
+
+__global__ void rms_norm_f16x2_f16_kernel(half *x, half *y, float g, int N,
+                                          int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = (bid * blockDim.x + threadIdx.x) * 2;
+  const half epsilon = __float2half(1e-5f);
+  const half g_ = __float2half(g);
+  const half K_ = __int2half_rn(K);
+
+  __shared__ half s_variance; // shared within block
+  half2 reg_x = HALF2(x[idx]);
+  half variance = (idx < N * K) ? (reg_x.x * reg_x.x + reg_x.y * reg_x.y)
+                                : __float2half(0.0f);
+  variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = hrsqrt(variance / K_ + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  half2 reg_y;
+  reg_y.x = reg_x.x * s_variance * g_;
+  reg_y.y = reg_x.y * s_variance * g_;
+  if (idx < N * K)
+    HALF2(y[idx]) = reg_y;
+}
+
+__global__ void rms_norm_f16x8_f16_kernel(half *x, half *y, float g, int N,
+                                          int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = (bid * blockDim.x + threadIdx.x) * 8;
+  const half epsilon = __float2half(1e-5f);
+  const half g_ = __float2half(g);
+  const half K_ = __int2half_rn(K);
+
+  __shared__ half s_variance; // shared within block
+  half2 reg_x_0 = HALF2(x[idx + 0]);
+  half2 reg_x_1 = HALF2(x[idx + 2]);
+  half2 reg_x_2 = HALF2(x[idx + 4]);
+  half2 reg_x_3 = HALF2(x[idx + 6]);
+  half variance = HALF2_VARIANCE(reg_x_0, 0);
+  variance += HALF2_VARIANCE(reg_x_1, 2);
+  variance += HALF2_VARIANCE(reg_x_2, 4);
+  variance += HALF2_VARIANCE(reg_x_3, 6);
+  variance = block_reduce_sum_f16_f16<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = hrsqrt(variance / K_ + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  // manual unroll
+  half2 reg_y_0, reg_y_1, reg_y_2, reg_y_3;
+  HALF2_RMS_NORM(reg_y_0, reg_x_0, g_);
+  HALF2_RMS_NORM(reg_y_1, reg_x_1, g_);
+  HALF2_RMS_NORM(reg_y_2, reg_x_2, g_);
+  HALF2_RMS_NORM(reg_y_3, reg_x_3, g_);
+  if ((idx + 0) < N * K) {
+    HALF2(y[idx + 0]) = reg_y_0;
+  }
+
+__global__ void rms_norm_f16x8_f32_kernel(half *x, half *y, float g, int N,
+                                          int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = (bid * blockDim.x + threadIdx.x) * 8;
+  const float epsilon = 1e-5f;
+
+  __shared__ float s_variance; // shared within block
+  // manual unroll and improve L2 cache hit rate.
+  // Only   L2 cache: load 32  bytes in 1 memory issue (default)
+  // Enable L1 cache: load 128 bytes in 1 memory issue (-Xptxas -dlcm=ca)
+  // why try fp16x8 within 1 threads? ref:
+  // https://zhuanlan.zhihu.com/p/641639133 0. first, tid_0 load 32 bytes in 1
+  // memory issue and cache data into L2 cache.
+  // 1. then, tid_1,...,tid_3 hit L2 cache and load data from L2 cache directly.
+  float2 reg_x_0 = __half22float2(HALF2(x[idx + 0]));
+  float2 reg_x_1 = __half22float2(HALF2(x[idx + 2]));
+  float2 reg_x_2 = __half22float2(HALF2(x[idx + 4]));
+  float2 reg_x_3 = __half22float2(HALF2(x[idx + 6]));
+
+  float variance = FLOAT2_VARIANCE(reg_x_0, 0);
+  variance += FLOAT2_VARIANCE(reg_x_1, 2);
+  variance += FLOAT2_VARIANCE(reg_x_2, 4);
+  variance += FLOAT2_VARIANCE(reg_x_3, 6);
+
+  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = rsqrtf(variance / (float)K + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  // manual unroll
+  float2 reg_y_0, reg_y_1, reg_y_2, reg_y_3;
+  FLOAT2_RMS_NORM(reg_y_0, reg_x_0, g);
+  FLOAT2_RMS_NORM(reg_y_1, reg_x_1, g);
+  FLOAT2_RMS_NORM(reg_y_2, reg_x_2, g);
+  FLOAT2_RMS_NORM(reg_y_3, reg_x_3, g);
+  if ((idx + 0) < N * K) {
+    HALF2(y[idx + 0]) = __float22half2_rn(reg_y_0);
+  }
+
+__global__ void rms_norm_f16_f32_kernel(half *x, half *y, float g, int N,
+                                        int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = bid * blockDim.x + threadIdx.x;
+  const float epsilon = 1e-5f;
+
+  __shared__ float s_variance; // shared within block
+  float value = (idx < N * K) ? __half2float(x[idx]) : 0.0f; // load once only
+  float variance = value * value;
+  variance = block_reduce_sum_f32<NUM_THREADS>(variance);
+  if (tid == 0)
+    s_variance = rsqrtf(variance / (float)K + epsilon);
+  // wait for s_variance in shared memory to be ready for all threads
+  __syncthreads();
+  if (idx < N * K) {
+    y[idx] = __float2half((value * s_variance) * g);
+  }
+
+__global__ void rms_norm_f16x8_pack_f16_kernel(half *x, half *y, float g, int N,
+                                               int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = (bid * blockDim.x + threadIdx.x) * 8;
+  const half epsilon = __float2half(1e-5f);
+  const half g_ = __float2half(g);
+  const half K_ = __int2half_rn(K);
+  const half z_ = __float2half(0.0f);
+
+  __shared__ half s_variance; // shared within block
+  // temporary register(memory), .local space in ptx, addressable
+  half pack_x[8], pack_y[8]; // 8x16 bits=128 bits.
+  // reinterpret as float4 and load 128 bits in 1 memory issue.
+  LDST128BITS(pack_x[0]) = LDST128BITS(x[idx]); // load 128 bits
+
+  half variance = z_;
+#pragma unroll
+  for (int i = 0; i < 8; ++i) {
+    variance += ((idx + i) < N * K ? pack_x[i] * pack_x[i] : z_);
+  }
+
+__global__ void rms_norm_f16x8_pack_f32_kernel(half *x, half *y, float g, int N,
+                                               int K) {
+  int tid = threadIdx.x; // 0..K-1
+  int bid = blockIdx.x;  // 0..N-1
+  int idx = (bid * blockDim.x + threadIdx.x) * 8;
+  const float epsilon = 1e-5f;
+  __shared__ float s_variance; // shared within block
+  // temporary register(memory), .local space in ptx, addressable
+  half pack_x[8], pack_y[8]; // 8x16 bits=128 bits.
+  // reinterpret as float4 and load 128 bits in 1 memory issue.
+  LDST128BITS(pack_x[0]) = LDST128BITS(x[idx]); // load 128 bits
+
+  float variance = 0.0f;
+#pragma unroll
+  for (int i = 0; i < 8; ++i) {
+    float v = __half2float(pack_x[i]);
+    variance += ((idx + i) < N * K ? v * v : 0.0f);
+  }
+
+*/

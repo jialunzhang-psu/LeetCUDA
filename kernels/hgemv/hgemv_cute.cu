@@ -37,17 +37,9 @@ template <typename T_, int NWarpPerBlock_> struct HgemvConfig {
 
 template <typename TiledCopy, int BlockM, int BlockK, int WARP_SIZE = 32>
 __global__ void hgemv_f16_cute_kernel(half *Aptr, half *Bptr, half *Cptr,
-                                      const int M, const int K) {
-  using namespace cute;
-
-  int thrid = threadIdx.x + threadIdx.y * blockDim.x;
-  int blockid = blockIdx.x;
-
-  int laneid = threadIdx.x % WARP_SIZE;
-  int warpid = threadIdx.y;
-
-  auto A = make_tensor(make_gmem_ptr(Aptr),
-                       make_layout(make_shape(M, K), make_stride(K, Int<1>{})));
+                                      const int M, const int K)  {
+  // TODO: Implement this kernel
+})));
   auto B = make_tensor(make_gmem_ptr(Bptr),
                        make_layout(make_shape(M, K), make_stride(0, Int<1>{})));
   auto C = make_tensor(make_gmem_ptr(Cptr),
@@ -110,17 +102,9 @@ __global__ void hgemv_f16_cute_kernel(half *Aptr, half *Bptr, half *Cptr,
 template <typename TiledCopy, int BlockM, int BlockK, int NumElemPerThread,
           int WARP_SIZE = 32>
 __global__ void hgemv_f16x8_cute_kernel(half *Aptr, half *Bptr, half *Cptr,
-                                        const int M, const int K) {
-  using namespace cute;
-
-  int thrid = threadIdx.x + threadIdx.y * blockDim.x;
-  int blockid = blockIdx.x;
-
-  int laneid = threadIdx.x % WARP_SIZE;
-  int warpid = threadIdx.y;
-
-  auto A = make_tensor(make_gmem_ptr(Aptr),
-                       make_layout(make_shape(M, K), make_stride(K, Int<1>{})));
+                                        const int M, const int K)  {
+  // TODO: Implement this kernel
+})));
   auto B = make_tensor(make_gmem_ptr(Bptr),
                        make_layout(make_shape(M, K), make_stride(0, Int<1>{})));
   auto C = make_tensor(make_gmem_ptr(Cptr),
@@ -194,23 +178,9 @@ template <typename HgemvConfig_>
 __global__ void hgemv_tensor_core_cute_kernel(typename HgemvConfig_::T *Aptr,
                                               typename HgemvConfig_::T *Bptr,
                                               typename HgemvConfig_::T *Cptr,
-                                              const int M, const int K) {
-  using namespace cute;
-
-  using T = typename HgemvConfig_::T;
-  using TiledMMA = typename HgemvConfig_::TiledMMA;
-  constexpr int BlockM = HgemvConfig_::BlockM;
-  constexpr int BlockN = HgemvConfig_::BlockN;
-  constexpr int BlockK = HgemvConfig_::BlockK;
-
-  int thrid = threadIdx.x;
-  int blockid = blockIdx.x;
-
-  int warpid = threadIdx.x / 32;
-  int laneid = threadIdx.x % 32;
-
-  auto A = make_tensor(make_gmem_ptr(Aptr),
-                       make_layout(make_shape(M, K), make_stride(K, Int<1>{})));
+                                              const int M, const int K)  {
+  // TODO: Implement this kernel
+})));
   auto B = make_tensor(make_gmem_ptr(Bptr),
                        make_layout(make_shape(M, K), make_stride(0, Int<1>{})));
   auto C = make_tensor(make_gmem_ptr(Cptr),

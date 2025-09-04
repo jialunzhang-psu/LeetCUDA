@@ -23,12 +23,9 @@ template <typename T, int BLK_M, int BLK_N, typename ThreadLayoutA,
           typename ThreadLayoutB>
 __global__ void mat_transpose_cute_reg_kernel(const T *pA, T *pB, int M, int N,
                                               ThreadLayoutA tA,
-                                              ThreadLayoutB tB) {
-  int tx = threadIdx.x;
-  int bx = blockIdx.x, by = blockIdx.y;
-
-  auto mA = make_tensor(make_gmem_ptr(pA),
-                        make_layout(make_shape(M, N), GenRowMajor{})); // (M, N)
+                                              ThreadLayoutB tB)  {
+  // TODO: Implement this kernel
+})); // (M, N)
   auto mB = make_tensor(make_gmem_ptr(pB),
                         make_layout(make_shape(N, M), GenRowMajor{})); // (N, M)
 
@@ -90,12 +87,9 @@ template <typename T, int BLK_M, int BLK_N, typename ThreadLayoutA,
 __global__ void
 mat_transpose_cute_smem_kernel(const T *pA, T *pB, int M, int N,
                                ThreadLayoutA tA, ThreadLayoutB tB,
-                               SmemLayoutA sA_layout, SmemLayoutB sB_layout) {
-  int tx = threadIdx.x;
-  int bx = blockIdx.x, by = blockIdx.y;
-
-  auto mA = make_tensor(make_gmem_ptr(pA),
-                        make_layout(make_shape(M, N), GenRowMajor{})); // (M, N)
+                               SmemLayoutA sA_layout, SmemLayoutB sB_layout)  {
+  // TODO: Implement this kernel
+})); // (M, N)
   auto mB = make_tensor(make_gmem_ptr(pB),
                         make_layout(make_shape(N, M), GenRowMajor{})); // (N, M)
 
@@ -246,12 +240,9 @@ template <typename T, int BLK_M, int BLK_N, typename TiledCopyA,
           typename TiledCopyB, typename SmemLayoutA, typename SmemLayoutB>
 __global__ void mat_transpose_cute_smem_vectorized_kernel(
     const T *pA, T *pB, int M, int N, TiledCopyA copy_a, TiledCopyB copy_b,
-    SmemLayoutA sA_layout, SmemLayoutB sB_layout) {
-  int tx = threadIdx.x;
-  int bx = blockIdx.x, by = blockIdx.y;
-
-  auto mA = make_tensor(make_gmem_ptr(pA),
-                        make_layout(make_shape(M, N), GenRowMajor{})); // (M, N)
+    SmemLayoutA sA_layout, SmemLayoutB sB_layout)  {
+  // TODO: Implement this kernel
+})); // (M, N)
   auto mB = make_tensor(make_gmem_ptr(pB),
                         make_layout(make_shape(N, M), GenRowMajor{})); // (N, N)
 
@@ -445,12 +436,9 @@ template <typename T, int BLK_M, int BLK_N, typename TiledCopyA,
           typename TiledCopyTrans, typename TiledCopyB, typename SmemLayoutB>
 __global__ void mat_transpose_cute_smem_vectorized_optimized_kernel(
     const T *pA, T *pB, int M, int N, TiledCopyA copy_a,
-    TiledCopyTrans copy_trans, TiledCopyB copy_b, SmemLayoutB sB_layout) {
-  int tx = threadIdx.x;
-  int bx = blockIdx.x, by = blockIdx.y;
-
-  auto mA = make_tensor(make_gmem_ptr(pA),
-                        make_layout(make_shape(M, N), GenRowMajor{})); // (M, N)
+    TiledCopyTrans copy_trans, TiledCopyB copy_b, SmemLayoutB sB_layout)  {
+  // TODO: Implement this kernel
+})); // (M, N)
   auto mB = make_tensor(make_gmem_ptr(pB),
                         make_layout(make_shape(N, M), GenRowMajor{})); // (N, N)
 

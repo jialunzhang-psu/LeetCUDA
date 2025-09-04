@@ -30,21 +30,9 @@ __device__ __forceinline__ float warp_reduce_sum_f32(float val) {
 // grid(M/4), block(32,4) blockDim.x=32=K, blockDim.y=4
 // a: MxK, x: Kx1, y: Mx1, compute: y = a * x
 __global__ void sgemv_k32_f32_kernel(float *a, float *x, float *y, int M,
-                                     int K) {
-  int tx = threadIdx.x;         // 0~31
-  int ty = threadIdx.y;         // 0~4
-  int bx = blockIdx.x;          // 0~M/4
-  int lane = tx % WARP_SIZE;    // 0~31
-  int m = bx * blockDim.y + ty; // (0~M/4) * 4 + (0~3)
-  if (m < M) {
-    float sum = 0.0f;
-    int NUM_WARPS = (K + WARP_SIZE - 1) / WARP_SIZE;
-#pragma unroll
-    for (int w = 0; w < NUM_WARPS; ++w) {
-      // 若NUM_WARPS>=2，先将当前行的数据累加到第一个warp中
-      int k = w * WARP_SIZE + lane;
-      sum += a[m * K + k] * x[k];
-    }
+                                     int K)  {
+  // TODO: Implement this kernel
+}
     sum = warp_reduce_sum_f32<WARP_SIZE>(sum);
     if (lane == 0)
       y[m] = sum;
@@ -56,26 +44,9 @@ __global__ void sgemv_k32_f32_kernel(float *a, float *x, float *y, int M,
 // grid(M/4), block(32,4) blockDim.x=32=K, blockDim.y=4
 // a: MxK, x: Kx1, y: Mx1, compute: y = a * x
 __global__ void sgemv_k128_f32x4_kernel(float *a, float *x, float *y, int M,
-                                        int K) {
-  // 每个线程负责4个元素，一个warp覆盖128个元素
-  int tx = threadIdx.x;         // 0~31
-  int ty = threadIdx.y;         // 0~3
-  int bx = blockIdx.x;          // 0~M/4
-  int lane = tx % WARP_SIZE;    // 0~31
-  int m = blockDim.y * bx + ty; // (0~M/4) * 4 + (0~3)
-
-  if (m < M) {
-    float sum = 0.0f;
-    // process 4*WARP_SIZE elements per warp.
-    int NUM_WARPS = (((K + WARP_SIZE - 1) / WARP_SIZE) + 4 - 1) / 4;
-#pragma unroll
-    for (int w = 0; w < NUM_WARPS; ++w) {
-      int k = (w * WARP_SIZE + lane) * 4;
-      float4 reg_x = FLOAT4(x[k]);
-      float4 reg_a = FLOAT4(a[m * K + k]);
-      sum += (reg_a.x * reg_x.x + reg_a.y * reg_x.y + reg_a.z * reg_x.z +
-              reg_a.w * reg_x.w);
-    }
+                                        int K)  {
+  // TODO: Implement this kernel
+}
     sum = warp_reduce_sum_f32<WARP_SIZE>(sum);
     if (lane == 0)
       y[m] = sum;
@@ -89,22 +60,9 @@ __global__ void sgemv_k128_f32x4_kernel(float *a, float *x, float *y, int M,
 // a: MxK, x: Kx1, y: Mx1, compute: y = a * x
 template <const int ROW_PER_WARP = 2>
 __global__ void sgemv_k16_f32_kernel(float *A, float *x, float *y, int M,
-                                     int K) {
-  constexpr int K_WARP_SIZE = (WARP_SIZE + ROW_PER_WARP - 1) / ROW_PER_WARP;
-  int tx = threadIdx.x;      // 0~31
-  int ty = threadIdx.y;      // 0~NUM_WARPS
-  int bx = blockIdx.x;       // 0~M/NUM_ROWS (NUM_ROWS=NUM_WARPS * ROW_PER_WARP)
-  int lane = tx % WARP_SIZE; // 0~31
-  int k = lane % K_WARP_SIZE; // 0~15
-  // gloabl row of a: MxK and y:Mx1, blockDim.y=NUM_WARPS
-  int m = (blockDim.y * bx + ty) * ROW_PER_WARP + lane / K_WARP_SIZE;
-  if (m < M) {
-    float sum = A[m * K + k] * x[k];
-    sum = warp_reduce_sum_f32<K_WARP_SIZE>(sum);
-    // 注意是k == 0，而不是lane == 0
-    if (k == 0)
-      y[m] = sum;
-  }
+                                     int K)  {
+  // TODO: Implement this kernel
+}
 }
 
 #define STRINGFY(str) #str
@@ -202,3 +160,67 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
   TORCH_BINDING_COMMON_EXTENSION(sgemv_k128_f32x4)
   TORCH_BINDING_COMMON_EXTENSION(sgemv_k16_f32)
 }
+
+// =====================================================
+// SOLUTIONS (COMMENTED OUT - FOR REFERENCE)
+// =====================================================
+
+/*
+__global__ void sgemv_k32_f32_kernel(float *a, float *x, float *y, int M,
+                                     int K) {
+  int tx = threadIdx.x;         // 0~31
+  int ty = threadIdx.y;         // 0~4
+  int bx = blockIdx.x;          // 0~M/4
+  int lane = tx % WARP_SIZE;    // 0~31
+  int m = bx * blockDim.y + ty; // (0~M/4) * 4 + (0~3)
+  if (m < M) {
+    float sum = 0.0f;
+    int NUM_WARPS = (K + WARP_SIZE - 1) / WARP_SIZE;
+#pragma unroll
+    for (int w = 0; w < NUM_WARPS; ++w) {
+      // 若NUM_WARPS>=2，先将当前行的数据累加到第一个warp中
+      int k = w * WARP_SIZE + lane;
+      sum += a[m * K + k] * x[k];
+    }
+
+__global__ void sgemv_k128_f32x4_kernel(float *a, float *x, float *y, int M,
+                                        int K) {
+  // 每个线程负责4个元素，一个warp覆盖128个元素
+  int tx = threadIdx.x;         // 0~31
+  int ty = threadIdx.y;         // 0~3
+  int bx = blockIdx.x;          // 0~M/4
+  int lane = tx % WARP_SIZE;    // 0~31
+  int m = blockDim.y * bx + ty; // (0~M/4) * 4 + (0~3)
+
+  if (m < M) {
+    float sum = 0.0f;
+    // process 4*WARP_SIZE elements per warp.
+    int NUM_WARPS = (((K + WARP_SIZE - 1) / WARP_SIZE) + 4 - 1) / 4;
+#pragma unroll
+    for (int w = 0; w < NUM_WARPS; ++w) {
+      int k = (w * WARP_SIZE + lane) * 4;
+      float4 reg_x = FLOAT4(x[k]);
+      float4 reg_a = FLOAT4(a[m * K + k]);
+      sum += (reg_a.x * reg_x.x + reg_a.y * reg_x.y + reg_a.z * reg_x.z +
+              reg_a.w * reg_x.w);
+    }
+
+__global__ void sgemv_k16_f32_kernel(float *A, float *x, float *y, int M,
+                                     int K) {
+  constexpr int K_WARP_SIZE = (WARP_SIZE + ROW_PER_WARP - 1) / ROW_PER_WARP;
+  int tx = threadIdx.x;      // 0~31
+  int ty = threadIdx.y;      // 0~NUM_WARPS
+  int bx = blockIdx.x;       // 0~M/NUM_ROWS (NUM_ROWS=NUM_WARPS * ROW_PER_WARP)
+  int lane = tx % WARP_SIZE; // 0~31
+  int k = lane % K_WARP_SIZE; // 0~15
+  // gloabl row of a: MxK and y:Mx1, blockDim.y=NUM_WARPS
+  int m = (blockDim.y * bx + ty) * ROW_PER_WARP + lane / K_WARP_SIZE;
+  if (m < M) {
+    float sum = A[m * K + k] * x[k];
+    sum = warp_reduce_sum_f32<K_WARP_SIZE>(sum);
+    // 注意是k == 0，而不是lane == 0
+    if (k == 0)
+      y[m] = sum;
+  }
+
+*/

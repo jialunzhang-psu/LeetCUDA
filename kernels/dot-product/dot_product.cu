@@ -32,59 +32,16 @@ __device__ __forceinline__ float warp_reduce_sum_f32(float val) {
 // grid(N/256), block(256)
 // a: Nx1, b: Nx1, y=sum(elementwise_mul(a,b))
 template <const int NUM_THREADS = 256>
-__global__ void dot_prod_f32_f32_kernel(float *a, float *b, float *y, int N) {
-  int tid = threadIdx.x;
-  int idx = blockIdx.x * NUM_THREADS + tid;
-  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
-  __shared__ float reduce_smem[NUM_WARPS];
-
-  // keep the data in register is enough for warp operaion.
-  float prod = (idx < N) ? a[idx] * b[idx] : 0.0f;
-  int warp = tid / WARP_SIZE;
-  int lane = tid % WARP_SIZE;
-  // perform warp sync reduce.
-  prod = warp_reduce_sum_f32<WARP_SIZE>(prod);
-  // warp leaders store the data to shared memory.
-  if (lane == 0)
-    reduce_smem[warp] = prod;
-  __syncthreads(); // make sure the data is in shared memory.
-  // the first warp compute the final sum.
-  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
-  if (warp == 0)
-    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
-  if (tid == 0)
-    atomicAdd(y, prod);
+__global__ void dot_prod_f32_f32_kernel(float *a, float *b, float *y, int N)  {
+  // TODO: Implement this kernel
 }
 
 // Dot Product + Vec4
 // grid(N/256), block(256/4)
 // a: Nx1, b: Nx1, y=sum(elementwise_mul(a,b))
 template <const int NUM_THREADS = 256 / 4>
-__global__ void dot_prod_f32x4_f32_kernel(float *a, float *b, float *y, int N) {
-  int tid = threadIdx.x;
-  int idx = (blockIdx.x * NUM_THREADS + tid) * 4;
-  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
-  __shared__ float reduce_smem[NUM_WARPS];
-
-  float4 reg_a = FLOAT4(a[idx]);
-  float4 reg_b = FLOAT4(b[idx]);
-  float prod = (idx < N) ? (reg_a.x * reg_b.x + reg_a.y * reg_b.y +
-                            reg_a.z * reg_b.z + reg_a.w * reg_b.w)
-                         : 0.0f;
-  int warp = tid / WARP_SIZE;
-  int lane = tid % WARP_SIZE;
-  // perform warp sync reduce.
-  prod = warp_reduce_sum_f32<WARP_SIZE>(prod);
-  // warp leaders store the data to shared memory.
-  if (lane == 0)
-    reduce_smem[warp] = prod;
-  __syncthreads(); // make sure the data is in shared memory.
-  // the first warp compute the final sum.
-  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
-  if (warp == 0)
-    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
-  if (tid == 0)
-    atomicAdd(y, prod);
+__global__ void dot_prod_f32x4_f32_kernel(float *a, float *b, float *y, int N)  {
+  // TODO: Implement this kernel
 }
 
 // FP16
@@ -110,78 +67,20 @@ __device__ __forceinline__ float warp_reduce_sum_f16_f32(half val) {
 }
 
 template <const int NUM_THREADS = 256>
-__global__ void dot_prod_f16_f32_kernel(half *a, half *b, float *y, int N) {
-  int tid = threadIdx.x;
-  int idx = blockIdx.x * NUM_THREADS + tid;
-  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
-  __shared__ float reduce_smem[NUM_WARPS];
-
-  // keep the data in register is enough for warp operaion.
-  half prod_f16 = (idx < N) ? __hmul(a[idx], b[idx]) : __float2half(0.0f);
-  int warp = tid / WARP_SIZE;
-  int lane = tid % WARP_SIZE;
-  // perform warp sync reduce.
-  float prod = warp_reduce_sum_f16_f32<WARP_SIZE>(prod_f16);
-  // warp leaders store the data to shared memory.
-  if (lane == 0)
-    reduce_smem[warp] = prod;
-  __syncthreads(); // make sure the data is in shared memory.
-  // the first warp compute the final sum.
-  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
-  if (warp == 0)
-    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
-  if (tid == 0)
-    atomicAdd(y, prod);
+__global__ void dot_prod_f16_f32_kernel(half *a, half *b, float *y, int N)  {
+  // TODO: Implement this kernel
 }
 
 template <const int NUM_THREADS = 256 / 2>
-__global__ void dot_prod_f16x2_f32_kernel(half *a, half *b, float *y, int N) {
-  int tid = threadIdx.x;
-  int idx = (blockIdx.x * NUM_THREADS + tid) * 2; // 2 half elements per thread
-  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
-  __shared__ float reduce_smem[NUM_WARPS];
-
-  // keep the data in register is enough for warp operaion.
-  half2 reg_a = HALF2(a[idx]);
-  half2 reg_b = HALF2(b[idx]);
-  half prod_f16 =
-      (idx < N) ? __hadd(__hmul(reg_a.x, reg_b.x), __hmul(reg_a.y, reg_b.y))
-                : __float2half(0.0f);
-  int warp = tid / WARP_SIZE;
-  int lane = tid % WARP_SIZE;
-  // perform warp sync reduce.
-  float prod = warp_reduce_sum_f16_f32<WARP_SIZE>(prod_f16);
-  // warp leaders store the data to shared memory.
-  if (lane == 0)
-    reduce_smem[warp] = prod;
-  __syncthreads(); // make sure the data is in shared memory.
-  // the first warp compute the final sum.
-  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
-  if (warp == 0)
-    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
-  if (tid == 0)
-    atomicAdd(y, prod);
+__global__ void dot_prod_f16x2_f32_kernel(half *a, half *b, float *y, int N)  {
+  // TODO: Implement this kernel
 }
 
 template <const int NUM_THREADS = 256 / 8>
 __global__ void dot_prod_f16x8_pack_f32_kernel(half *a, half *b, float *y,
-                                               int N) {
-  int tid = threadIdx.x;
-  int idx = (blockIdx.x * NUM_THREADS + tid) * 8; // 8 half elements per thread
-  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
-  __shared__ float reduce_smem[NUM_WARPS];
-  // temporary register(memory), .local space in ptx, addressable
-  half pack_a[8], pack_b[8];                    // 8x16 bits=128 bits.
-  LDST128BITS(pack_a[0]) = LDST128BITS(a[idx]); // load 128 bits
-  LDST128BITS(pack_b[0]) = LDST128BITS(b[idx]); // load 128 bits
-  const half z = __float2half(0.0f);
-
-  half prod_f16 = z;
-#pragma unroll
-  for (int i = 0; i < 8; i += 2) {
-    half2 v = __hmul2(HALF2(pack_a[i]), HALF2(pack_b[i]));
-    prod_f16 += (((idx + i) < N) ? (v.x + v.y) : z);
-  }
+                                               int N)  {
+  // TODO: Implement this kernel
+}
 
   int warp = tid / WARP_SIZE;
   int lane = tid % WARP_SIZE;
@@ -303,3 +202,132 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
   TORCH_BINDING_COMMON_EXTENSION(dot_prod_f16x2_f32)
   TORCH_BINDING_COMMON_EXTENSION(dot_prod_f16x8_pack_f32)
 }
+
+// =====================================================
+// SOLUTIONS (COMMENTED OUT - FOR REFERENCE)
+// =====================================================
+
+/*
+__global__ void dot_prod_f32_f32_kernel(float *a, float *b, float *y, int N) {
+  int tid = threadIdx.x;
+  int idx = blockIdx.x * NUM_THREADS + tid;
+  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
+  __shared__ float reduce_smem[NUM_WARPS];
+
+  // keep the data in register is enough for warp operaion.
+  float prod = (idx < N) ? a[idx] * b[idx] : 0.0f;
+  int warp = tid / WARP_SIZE;
+  int lane = tid % WARP_SIZE;
+  // perform warp sync reduce.
+  prod = warp_reduce_sum_f32<WARP_SIZE>(prod);
+  // warp leaders store the data to shared memory.
+  if (lane == 0)
+    reduce_smem[warp] = prod;
+  __syncthreads(); // make sure the data is in shared memory.
+  // the first warp compute the final sum.
+  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
+  if (warp == 0)
+    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
+  if (tid == 0)
+    atomicAdd(y, prod);
+}
+
+__global__ void dot_prod_f32x4_f32_kernel(float *a, float *b, float *y, int N) {
+  int tid = threadIdx.x;
+  int idx = (blockIdx.x * NUM_THREADS + tid) * 4;
+  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
+  __shared__ float reduce_smem[NUM_WARPS];
+
+  float4 reg_a = FLOAT4(a[idx]);
+  float4 reg_b = FLOAT4(b[idx]);
+  float prod = (idx < N) ? (reg_a.x * reg_b.x + reg_a.y * reg_b.y +
+                            reg_a.z * reg_b.z + reg_a.w * reg_b.w)
+                         : 0.0f;
+  int warp = tid / WARP_SIZE;
+  int lane = tid % WARP_SIZE;
+  // perform warp sync reduce.
+  prod = warp_reduce_sum_f32<WARP_SIZE>(prod);
+  // warp leaders store the data to shared memory.
+  if (lane == 0)
+    reduce_smem[warp] = prod;
+  __syncthreads(); // make sure the data is in shared memory.
+  // the first warp compute the final sum.
+  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
+  if (warp == 0)
+    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
+  if (tid == 0)
+    atomicAdd(y, prod);
+}
+
+__global__ void dot_prod_f16_f32_kernel(half *a, half *b, float *y, int N) {
+  int tid = threadIdx.x;
+  int idx = blockIdx.x * NUM_THREADS + tid;
+  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
+  __shared__ float reduce_smem[NUM_WARPS];
+
+  // keep the data in register is enough for warp operaion.
+  half prod_f16 = (idx < N) ? __hmul(a[idx], b[idx]) : __float2half(0.0f);
+  int warp = tid / WARP_SIZE;
+  int lane = tid % WARP_SIZE;
+  // perform warp sync reduce.
+  float prod = warp_reduce_sum_f16_f32<WARP_SIZE>(prod_f16);
+  // warp leaders store the data to shared memory.
+  if (lane == 0)
+    reduce_smem[warp] = prod;
+  __syncthreads(); // make sure the data is in shared memory.
+  // the first warp compute the final sum.
+  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
+  if (warp == 0)
+    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
+  if (tid == 0)
+    atomicAdd(y, prod);
+}
+
+__global__ void dot_prod_f16x2_f32_kernel(half *a, half *b, float *y, int N) {
+  int tid = threadIdx.x;
+  int idx = (blockIdx.x * NUM_THREADS + tid) * 2; // 2 half elements per thread
+  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
+  __shared__ float reduce_smem[NUM_WARPS];
+
+  // keep the data in register is enough for warp operaion.
+  half2 reg_a = HALF2(a[idx]);
+  half2 reg_b = HALF2(b[idx]);
+  half prod_f16 =
+      (idx < N) ? __hadd(__hmul(reg_a.x, reg_b.x), __hmul(reg_a.y, reg_b.y))
+                : __float2half(0.0f);
+  int warp = tid / WARP_SIZE;
+  int lane = tid % WARP_SIZE;
+  // perform warp sync reduce.
+  float prod = warp_reduce_sum_f16_f32<WARP_SIZE>(prod_f16);
+  // warp leaders store the data to shared memory.
+  if (lane == 0)
+    reduce_smem[warp] = prod;
+  __syncthreads(); // make sure the data is in shared memory.
+  // the first warp compute the final sum.
+  prod = (lane < NUM_WARPS) ? reduce_smem[lane] : 0.0f;
+  if (warp == 0)
+    prod = warp_reduce_sum_f32<NUM_WARPS>(prod);
+  if (tid == 0)
+    atomicAdd(y, prod);
+}
+
+__global__ void dot_prod_f16x8_pack_f32_kernel(half *a, half *b, float *y,
+                                               int N) {
+  int tid = threadIdx.x;
+  int idx = (blockIdx.x * NUM_THREADS + tid) * 8; // 8 half elements per thread
+  constexpr int NUM_WARPS = (NUM_THREADS + WARP_SIZE - 1) / WARP_SIZE;
+  __shared__ float reduce_smem[NUM_WARPS];
+  // temporary register(memory), .local space in ptx, addressable
+  half pack_a[8], pack_b[8];                    // 8x16 bits=128 bits.
+  LDST128BITS(pack_a[0]) = LDST128BITS(a[idx]); // load 128 bits
+  LDST128BITS(pack_b[0]) = LDST128BITS(b[idx]); // load 128 bits
+  const half z = __float2half(0.0f);
+
+  half prod_f16 = z;
+#pragma unroll
+  for (int i = 0; i < 8; i += 2) {
+    half2 v = __hmul2(HALF2(pack_a[i]), HALF2(pack_b[i]));
+    prod_f16 += (((idx + i) < N) ? (v.x + v.y) : z);
+  }
+
+*/
